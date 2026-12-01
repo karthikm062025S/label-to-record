@@ -1,4 +1,4 @@
-> Correction 2026-11-07: the LC NAF rows below are uncorrected script output. The name splitter counted fragments such as `jr`, and 4 matched unrelated LC headings. Corrected: 18 of 48 curated strings (37.5%), 15 of 43 real persons (34.9%). See REPORT.md section 4.
+> The LC NAF rows were regenerated on 2026-11-30 after a fix to the collector-name splitter in scripts/reconcile.py. The earlier published counts, and which way each was wrong, are in REPORT.md section 4 and PREREGISTRATION.md amendment A9.
 
 Per field, test, both models (source: results/test_summary.csv)
 
@@ -74,10 +74,22 @@ Derived numbers (source: results/report_numbers.csv)
 | H4: strong partial scientificName that reconcile to the curated accepted key | 60.0% | 6 / 10 | post_hoc |
 | strong string-match scientificName that also reconcile | 98.0% | 50 / 51 | post_hoc |
 | gate4 TGN: distinct curated county strings resolving to one Virginia county | 86.1% | 31 / 36 | preregistered |
-| gate4 LC NAF: distinct curated collector strings with a plausible hit (any one person in the string) | 45.8% | 22 / 48 | preregistered |
-| LC NAF: distinct curated collector strings where every person has a plausible hit | 33.3% | 16 / 48 | post_hoc |
-| LC NAF: distinct curated normalized persons with a plausible hit | 30.6% | 19 / 62 | post_hoc |
+| gate4 LC NAF: distinct curated collector strings with a plausible hit (any one person in the string) | 39.6% | 19 / 48 | preregistered |
+| LC NAF: distinct curated collector strings where every person has a plausible hit | 35.4% | 17 / 48 | post_hoc |
+| LC NAF: distinct curated collector names (initials + surname) with a plausible hit | 32.0% | 16 / 50 | post_hoc |
+| LC NAF: distinct curated collector names (initials + surname) with a plausible hit whose spelled-out forename disagrees with the heading | 25.0% | 4 / 16 | post_hoc |
+| LC NAF: distinct curated collector names (initials + surname) with a plausible hit whose heading has life or active dates | 56.2% | 9 / 16 | post_hoc |
+| LC NAF: distinct curated collector names (initials + surname) with a plausible hit whose heading dates rule out the collection year | 18.8% | 3 / 16 | post_hoc |
+| LC NAF: distinct curated collector names (initials + surname) with a plausible hit and no forename or date conflict | 18.0% | 9 / 50 | post_hoc |
+| LC NAF: distinct curated collector strings with a plausible hit that has no forename or date conflict (any one person) | 25.0% | 12 / 48 | post_hoc |
 | gate4 TGN: distinct ai county strings resolving to one Virginia county | 86.5% | 32 / 37 | preregistered |
-| gate4 LC NAF: distinct ai collector strings with a plausible hit (any one person in the string) | 52.3% | 23 / 44 | preregistered |
+| gate4 LC NAF: distinct ai collector strings with a plausible hit (any one person in the string) | 50.0% | 22 / 44 | preregistered |
 | LC NAF: distinct ai collector strings where every person has a plausible hit | 36.4% | 16 / 44 | post_hoc |
-| LC NAF: distinct ai normalized persons with a plausible hit | 37.2% | 19 / 51 | post_hoc |
+| LC NAF: distinct ai collector names (initials + surname) with a plausible hit | 36.7% | 18 / 49 | post_hoc |
+| LC NAF: distinct ai collector names (initials + surname) with a plausible hit whose spelled-out forename disagrees with the heading | 22.2% | 4 / 18 | post_hoc |
+| LC NAF: distinct ai collector names (initials + surname) with a plausible hit whose heading has life or active dates | 55.6% | 10 / 18 | post_hoc |
+| LC NAF: distinct ai collector names (initials + surname) with a plausible hit whose heading dates rule out the collection year | 16.7% | 3 / 18 | post_hoc |
+| LC NAF: distinct ai collector names (initials + surname) with a plausible hit and no forename or date conflict | 22.4% | 11 / 49 | post_hoc |
+| LC NAF: distinct ai collector strings with a plausible hit that has no forename or date conflict (any one person) | 31.8% | 14 / 44 | post_hoc |
+| test collector clusters as registered (score.collector_key, used by stats.py) | 43 |  | preregistered |
+| test collector keys when names are split by reconcile.collector_persons | 41 |  | post_hoc |

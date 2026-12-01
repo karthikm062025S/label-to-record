@@ -1,6 +1,6 @@
 """Print the markdown tables in REPORT.md from the results files, so no table number is typed by hand.
 
-  python scripts/report_tables.py
+  python scripts/report_tables.py > notes/report_tables.md
 
 Rates are the file value x 100, rounded to one decimal. CIs are the clustered 95% bootstrap from test_summary.csv.
 """
@@ -19,6 +19,9 @@ def ci(r, k):
 
 def main():
     s = {(r["model"], r["field"]): r for r in read_csv(RESULTS / "test_summary.csv")}
+    print("> The LC NAF rows were regenerated on 2026-11-30 after a fix to the collector-name splitter in "
+          "scripts/reconcile.py. The earlier published counts, and which way each was wrong, are in REPORT.md "
+          "section 4 and PREREGISTRATION.md amendment A9.\n")
     print("Per field, test, both models (source: results/test_summary.csv)\n")
     print("| Field | Model | scorable n | match % (95% CI) | partial % | wrong % (95% CI) | omitted % | unsupported (n / curated empty) | tier |")
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")

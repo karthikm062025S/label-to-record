@@ -33,10 +33,22 @@ H4: strong wrong scientificName that reconcile to the curated accepted key,0.875
 H4: strong partial scientificName that reconcile to the curated accepted key,0.6,6,10,results/reconcile_gbif_test_gemini-3.1-pro-preview.csv,post_hoc
 strong string-match scientificName that also reconcile,0.9804,50,51,results/reconcile_gbif_test_gemini-3.1-pro-preview.csv,post_hoc
 gate4 TGN: distinct curated county strings resolving to one Virginia county,0.8611,31,36,results/reconcile_tgn_test_gemini-3.1-pro-preview.csv,preregistered
-gate4 LC NAF: distinct curated collector strings with a plausible hit (any one person in the string),0.4583,22,48,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,preregistered
-LC NAF: distinct curated collector strings where every person has a plausible hit,0.3333,16,48,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
-LC NAF: distinct curated normalized persons with a plausible hit,0.3065,19,62,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+gate4 LC NAF: distinct curated collector strings with a plausible hit (any one person in the string),0.3958,19,48,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,preregistered
+LC NAF: distinct curated collector strings where every person has a plausible hit,0.3542,17,48,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct curated collector names (initials + surname) with a plausible hit,0.32,16,50,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct curated collector names (initials + surname) with a plausible hit whose spelled-out forename disagrees with the heading,0.25,4,16,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct curated collector names (initials + surname) with a plausible hit whose heading has life or active dates,0.5625,9,16,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct curated collector names (initials + surname) with a plausible hit whose heading dates rule out the collection year,0.1875,3,16,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct curated collector names (initials + surname) with a plausible hit and no forename or date conflict,0.18,9,50,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct curated collector strings with a plausible hit that has no forename or date conflict (any one person),0.25,12,48,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
 gate4 TGN: distinct ai county strings resolving to one Virginia county,0.8649,32,37,results/reconcile_tgn_test_gemini-3.1-pro-preview.csv,preregistered
-gate4 LC NAF: distinct ai collector strings with a plausible hit (any one person in the string),0.5227,23,44,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,preregistered
+gate4 LC NAF: distinct ai collector strings with a plausible hit (any one person in the string),0.5,22,44,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,preregistered
 LC NAF: distinct ai collector strings where every person has a plausible hit,0.3636,16,44,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
-LC NAF: distinct ai normalized persons with a plausible hit,0.3725,19,51,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct ai collector names (initials + surname) with a plausible hit,0.3673,18,49,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct ai collector names (initials + surname) with a plausible hit whose spelled-out forename disagrees with the heading,0.2222,4,18,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct ai collector names (initials + surname) with a plausible hit whose heading has life or active dates,0.5556,10,18,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct ai collector names (initials + surname) with a plausible hit whose heading dates rule out the collection year,0.1667,3,18,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct ai collector names (initials + surname) with a plausible hit and no forename or date conflict,0.2245,11,49,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+LC NAF: distinct ai collector strings with a plausible hit that has no forename or date conflict (any one person),0.3182,14,44,results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv,post_hoc
+"test collector clusters as registered (score.collector_key, used by stats.py)",43,,,data/manifest.csv,preregistered
+test collector keys when names are split by reconcile.collector_persons,41,,,data/manifest.csv,post_hoc

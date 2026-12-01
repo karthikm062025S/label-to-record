@@ -9,14 +9,22 @@ Every response is cached under results/vocab_cache/<service>/ (keyed by URL), so
   probe 2026-11-06: label 'Virginia', type states aat:300000776, parent 'United States'); a county string
   resolves when exactly one TGN place of type counties (aat:300000771) has that label after county
   normalization.
-- LC Name Authority File: suggest2 keyword search on the normalized name; a plausible hit is a label whose
-  'Surname, Given' heading normalizes to the same initials and surname.
+- LC Name Authority File: each collector string is split into people (collector_persons), and suggest2 is
+  searched on each person's normalized name. A plausible hit is a personal-name heading 'Surname, Forename'
+  that normalizes to the same initials and surname. A heading with no forename part ('JR.', 'Greg') and a
+  query with no initial can never match. Corrected 2026-11-30: the first version split names with the
+  scorer's splitter (score.split_people), which turned 'Harvill, Alton M., Jr.' into 'harvill', 'a m' and
+  'jr', and 'jr', 'greg', 'stan', 'patrick' each matched a one-word LC heading.
+  forename_conflict (post hoc) flags a hit whose spelled-out forename disagrees with the heading's
+  ('Lena' vs 'Artz, Lillian'); date_conflict (post hoc, added 2026-11-30) flags a hit whose LC life or
+  'active' dates rule out the catalog's collection year for that string. A plausible hit is never an identity check.
 """
 import argparse
+import re
 from collections import defaultdict
 
 from common import RESULTS, get_json_cached, load_manifest, qs, read_csv, write_csv
-from score import _person, norm_county, norm_people
+from score import _person, collapse, norm_county
 
 CACHE = RESULTS / "vocab_cache"
 VIRGINIA_TGN = "7007919"
@@ -48,13 +56,89 @@ def tgn_resolve(county, table):
     return ids[0] if len(ids) == 1 else None, len(ids)
 
 
+SUFFIXES = {"jr", "sr", "ii", "iii", "iv"}
+
+
+def collector_persons(s):
+    """A recordedBy string -> sorted list of the people in it, each lowercased, forenames first, as written:
+    'Wieboldt, Thomas F.; Croy, S. Q.' -> ['s. q. croy', 'thomas f. wieboldt'].
+    People are separated by ; & 'and' 'with', and by a comma between two full names ('L. Mattingly,
+    J. Harrison'). A one-word part before a comma is a surname written first ('Harvill, Alton M.').
+    'et al.' and the suffixes Jr., Sr., II, III, IV are dropped, so no suffix or one-word fragment from this sample
+    is counted as a person. Not handled: a surname of more than one word written first ('Van Dyke, John' ->
+    'john', 'van dyke'); no string in this sample has that shape.
+    In a mixed-case string, 2 or 3 capitals before another word are initials without dots ('DW Ogle')."""
+    s = collapse(s)
+    if not s.isupper():
+        s = re.sub(r"\b[A-Z]{2,3}\b(?= \w)",
+                   lambda m: m.group() if m.group().lower() in SUFFIXES else " ".join(m.group()), s)
+    s = re.sub(r"\bet\.? ?al\b\.?", "", s.lower())
+    out = set()
+    for seg in re.split(r";|&|\band\b|\bwith\b", s):
+        parts = []
+        for p in seg.split(","):
+            p = " ".join(t for t in p.split() if t.replace(".", "") not in SUFFIXES)
+            if p:
+                parts.append(p)
+        i = 0
+        while i < len(parts):
+            if i + 1 < len(parts) and len(parts[i].replace(".", " ").split()) == 1:
+                out.add(f"{parts[i + 1]} {parts[i]}")
+                i += 2
+            else:
+                out.add(parts[i])
+                i += 1
+    return sorted(out)
+
+
 def lc_heading_person(label):
-    """'Massey, A. B. (Arthur Ballard), 1889-1982' -> 'a b massey'."""
-    head = label.split("(")[0]
-    parts = [p.strip() for p in head.split(",")]
-    if len(parts) >= 2 and parts[1] and not parts[1][0].isdigit():
-        return _person(f"{parts[1]} {parts[0]}".lower())
-    return _person(parts[0].lower())
+    """'Massey, A. B. (Arthur Ballard), 1889-1982' -> 'a b massey'. A heading without a 'Surname, Forename'
+    part ('JR.', 'Greg', 'Patrick') -> '', so it can never be a plausible hit."""
+    parts = [p.strip() for p in label.split("(")[0].split(",")]
+    if len(parts) < 2 or not parts[1] or parts[1][0].isdigit():
+        return ""
+    return _person(f"{parts[1]} {parts[0]}".lower())
+
+
+def forename_conflict(person, label):
+    """Post hoc. 1 when a forename spelled out on both sides disagrees, position by position, with the heading's
+    fullest form (the parenthesis if present): 'lena artz' vs 'Artz, Lillian' -> 1. A name that starts the
+    other ('fred' / 'Frederick') and a bare initial on either side are compatible -> 0."""
+    m = re.search(r"\(([^)]*)\)", label)
+    given = m.group(1) if m else label.split(",")[1] if "," in label else ""
+    a = person.replace(".", " ").split()[:-1]
+    b = given.lower().replace(".", " ").split()
+    return int(any(len(x) > 1 and len(y) > 1 and not (x.startswith(y) or y.startswith(x)) for x, y in zip(a, b)))
+
+
+MIN_AGE, MAX_AGE, ACTIVE_SLACK = 10, 100, 60
+
+
+def heading_years(label):
+    """LC heading dates -> (born, died, active_from, active_to), None where absent.
+    'Mason, George C. (George Champlin), 1820-1894' -> (1820, 1894, None, None);
+    'Harrison, J. (John), active 1822-1832' -> (None, None, 1822, 1832); 'Davenport, A. B., 1817-' -> born 1817."""
+    s = re.sub(r"\([^)]*\)", "", label)
+    m = re.search(r"\b(?:active|fl\.)\s*(\d{4})\??(?:-(\d{4}))?", s)
+    if m:
+        return None, None, int(m.group(1)), int(m.group(2) or m.group(1))
+    m = re.search(r"\b(\d{4})\??-(\d{4})?|-(\d{4})\b", s)
+    if m:
+        born, died = m.group(1), m.group(2) or m.group(3)
+        return (int(born) if born else None), (int(died) if died else None), None, None
+    return None, None, None, None
+
+
+def date_conflict(label, years):
+    """Post hoc. 1 when the heading's dates rule out any of the collection years: collected before age MIN_AGE,
+    after age MAX_AGE or after death, or more than ACTIVE_SLACK years outside an 'active' range. 0 when the dates
+    allow every year. '' when the heading has no dates, so it cannot be checked."""
+    born, died, a0, a1 = heading_years(label)
+    if not any((born, died, a0)):
+        return ""
+    bad = lambda y: ((born and not born + MIN_AGE <= y <= born + MAX_AGE) or (died and y > died)
+                     or (a0 and not a0 - ACTIVE_SLACK <= y <= a1 + ACTIVE_SLACK))
+    return int(any(bad(y) for y in years))
 
 
 def lc_lookup(person):
@@ -109,12 +193,20 @@ def run(scores_path):
     write_csv(RESULTS / f"reconcile_tgn_{tag}.csv", tg, list(tg[0]))
     lc = []
     for who in ("ai", "curated"):
-        values = {(fields["recordedBy"] if who == "ai" else curated[g]["recordedBy"]) for g, fields in ai.items()}
-        for v in sorted(x for x in values if x):
-            for person in sorted(norm_people(v)):
+        years = defaultdict(set)  # collector string -> the catalog's collection years of the records carrying it
+        for g, fields in ai.items():
+            v = fields["recordedBy"] if who == "ai" else curated[g]["recordedBy"]
+            if v:
+                years[v].update([int(curated[g]["year"])] if curated[g]["year"] else [])
+        for v in sorted(years):
+            for written in collector_persons(v):
+                person = _person(written)
                 n, label, uri = lc_lookup(person)
-                lc.append({"source": who, "recordedBy": v, "person": person, "n_hits": n,
-                           "plausible_label": label, "uri": uri, "covered": int(bool(uri))})
+                lc.append({"source": who, "recordedBy": v, "collection_years": ";".join(map(str, sorted(years[v]))),
+                           "person": person, "person_as_written": written,
+                           "n_hits": n, "plausible_label": label, "uri": uri, "covered": int(bool(uri)),
+                           "forename_conflict": forename_conflict(written, label) if uri else "",
+                           "date_conflict": date_conflict(label, years[v]) if uri else ""})
     write_csv(RESULTS / f"reconcile_lcnaf_{tag}.csv", lc, list(lc[0]))
     for name, rs, col in (("gbif ai", gb, "ai_reconciled"), ("gbif curated", gb, "curated_reconciled")):
         print(name, sum(int(r[col]) for r in rs), "/", len(rs))
@@ -123,8 +215,11 @@ def run(scores_path):
         l = [r for r in lc if r["source"] == who]
         strings = {r["recordedBy"] for r in l}
         covered = {r["recordedBy"] for r in l if r["covered"]}
+        people = {r["person"] for r in l}
+        pcov = {r["person"] for r in l if r["covered"]}
         print(f"tgn {who}: {sum(r['resolved'] for r in t)}/{len(t)} distinct counties resolved | lcnaf {who}: "
-              f"{len(covered)}/{len(strings)} distinct collector strings with a plausible hit")
+              f"{len(covered)}/{len(strings)} distinct collector strings, {len(pcov)}/{len(people)} distinct collector "
+              f"names (initials + surname) with a plausible hit")
 
 
 def main():

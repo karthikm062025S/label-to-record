@@ -12,7 +12,8 @@ import statistics
 
 from common import FIELDS, RESULTS, load_manifest, read_csv, write_csv
 from run_model import cache_path
-from score import norm_people, norm_text
+from reconcile import collector_persons
+from score import _person, collector_key, norm_people, norm_text
 
 MODELS = ["gemini-3-flash-preview", "gemini-3.1-pro-preview"]
 STRONG = MODELS[1]
@@ -102,10 +103,32 @@ def main():
         miss = {r["recordedBy"] for r in lc if r["source"] == who and r["covered"] != "1"}
         add(out, f"LC NAF: distinct {who} collector strings where every person has a plausible hit",
             len(strings - miss), len(strings), f"results/reconcile_lcnaf_{tag}.csv", "post_hoc")
+        src = f"results/reconcile_lcnaf_{tag}.csv"
+        names = f"distinct {who} collector names (initials + surname)"
         people = {r["person"] for r in lc if r["source"] == who}
         pcov = {r["person"] for r in lc if r["source"] == who and r["covered"] == "1"}
-        add(out, f"LC NAF: distinct {who} normalized persons with a plausible hit", len(pcov), len(people),
-            f"results/reconcile_lcnaf_{tag}.csv", "post_hoc")
+        add(out, f"LC NAF: {names} with a plausible hit", len(pcov), len(people), src, "post_hoc")
+        clash = {r["person"] for r in lc if r["source"] == who and r["forename_conflict"] == "1"}
+        add(out, f"LC NAF: {names} with a plausible hit whose spelled-out forename disagrees with the heading",
+            len(clash), len(pcov), src, "post_hoc")
+        dated = {r["person"] for r in lc if r["source"] == who and r["date_conflict"] in ("0", "1")}
+        add(out, f"LC NAF: {names} with a plausible hit whose heading has life or active dates", len(dated), len(pcov),
+            src, "post_hoc")
+        late = {r["person"] for r in lc if r["source"] == who and r["date_conflict"] == "1"}
+        add(out, f"LC NAF: {names} with a plausible hit whose heading dates rule out the collection year", len(late),
+            len(pcov), src, "post_hoc")
+        add(out, f"LC NAF: {names} with a plausible hit and no forename or date conflict", len(pcov - clash - late),
+            len(people), src, "post_hoc")
+        ok = {r["recordedBy"] for r in lc if r["source"] == who and r["covered"] == "1"
+              and r["forename_conflict"] != "1" and r["date_conflict"] != "1"}
+        add(out, f"LC NAF: distinct {who} collector strings with a plausible hit that has no forename or date conflict "
+            "(any one person)", len(ok), len(strings), src, "post_hoc")
+    # Post-hoc: the registered bootstrap clusters (score.collector_key) split 'Surname, Given' strings at the comma.
+    keys = {"; ".join(sorted({_person(p) for p in collector_persons(t["recordedBy"])})) or "(none)" for t in test}
+    add(out, "test collector clusters as registered (score.collector_key, used by stats.py)",
+        len({collector_key(t["recordedBy"]) for t in test}), source="data/manifest.csv")
+    add(out, "test collector keys when names are split by reconcile.collector_persons", len(keys),
+        source="data/manifest.csv", kind="post_hoc")
     write_csv(a.out, out, ["name", "value", "numerator", "denominator", "source", "kind"])
     for r in out:
         print(r["kind"][:4], r["name"], "=", r["value"], f"({r['numerator']}/{r['denominator']})" if r["denominator"] else "")

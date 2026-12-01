@@ -53,12 +53,12 @@ python scripts/reconcile.py --scores results/test_gemini-3.1-pro-preview_scores.
 python scripts/crosswalk.py --split test --source model --model gemini-3.1-pro-preview --prompt prompts/v2.txt --out results/dublin_core.csv
 python scripts/crosswalk.py --split test --source curated --out results/dublin_core_curated.csv
 python scripts/report_numbers.py --out results/report_numbers.csv
-python scripts/report_tables.py
+python scripts/report_tables.py > notes/report_tables.md
 ```
 
 - `reconcile_gbif_*.csv`: each AI and catalog name matched to the GBIF backbone; `ai_reconciled = 1` when the AI name's accepted key equals the catalog's acceptedTaxonKey.
 - `reconcile_tgn_*.csv`: each distinct county string against Getty TGN counties under Virginia (tgn:7007919). Independent cities do not resolve; keep a local list of them.
-- `reconcile_lcnaf_*.csv`: each collector against the LC Name Authority File suggest2 service. A hit with the same initials and surname is only plausible, not confirmed.
+- `reconcile_lcnaf_*.csv`: each collector against the LC Name Authority File suggest2 service. A hit with the same initials and surname is only plausible, not confirmed; `forename_conflict = 1` marks a hit whose spelled-out first name disagrees with the heading, and `date_conflict = 1` a hit whose LC life or "active" dates rule out the record's collection year (empty when the heading has no dates).
 - `dublin_core*.csv`: simple Dublin Core, one row per record, from the AI output and from the catalog, for diffing.
 
 ## 6. Human audit (the step that makes auto-fill possible)
@@ -77,7 +77,7 @@ Based on the 2026-11-06 test run (see `PREREGISTRATION.md` section 8 for the num
 | eventDate, stateProvince, country | Pre-fill; a person confirms. Candidates for auto-fill once the audit is in. |
 | recordNumber | Pre-fill; a person checks every value, and especially nulls (the strong model omitted 15%). |
 | scientificName | Reconcile to the GBIF backbone. Accept when the accepted key matches the expected taxon; send the rest (6 of 69 here) to a person. |
-| recordedBy | Draft only; a person corrects. Match to a local collector authority, not LCNAF alone (plausible hit for 37.5% of collector strings when any one person counts, 34.9% of real persons; corrected 2026-11-07). |
+| recordedBy | Draft only; a person corrects. Match to a local collector authority, not LCNAF alone (plausible hit for 39.6% of catalog collector strings when any one person counts, 32.0% of distinct collector names; corrected 2026-11-30, REPORT.md section 4). Check every hit's first name and dates against the heading: of the 16 hits, 4 disagree on first name and 3 on dates, and only 9 headings carry dates. |
 | county | Draft only; a person corrects. Resolve to TGN plus a local list of Virginia independent cities. |
 | locality, habitat | Draft only. The prompt's habitat rule needs a fix with fresh dev data before these are worth pre-filling. |
 
