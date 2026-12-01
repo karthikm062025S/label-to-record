@@ -4,18 +4,18 @@ Can a vision model catalog Virginia Tech Massey Herbarium (VPI) specimen sheets 
 
 Author: Karthik Mandli, who designed and directed the study; the code and this text were written with Claude Code agents under his review. Written 2026-11-06, after the one frozen test run. Status: **test run complete; image audit not done.** `results/audit_results.csv` does not exist yet, so under the pre-registered stall rule (PREREGISTRATION.md section 2, field 6) every hallucination-type number below is an **auto-scored upper bound, unaudited**, no field can be placed in the auto-fill tier, and H6 is reported as not tested. The audit deadline was 2026-11-11; it passed without the audit, so the stall rule is in force (status as of 2026-11-30, PREREGISTRATION.md A10).
 
-Every number here is copied from a file in `results/` or from `notes/report_tables.md`, which `scripts/report_tables.py` prints from those files. The LC NAF counts were regenerated on 2026-11-30 after a name-splitting bug in `scripts/reconcile.py` was fixed (section 4 explains the bug and the earlier, inflated counts). The plan is PLAN.md; the decision rules, committed before any model call, are PREREGISTRATION.md.
+Every number here is copied from a file in `results/` or from `notes/report_tables.md`, which `scripts/report_tables.py` prints from those files. The LC NAF counts were regenerated on 2026-11-30 after a name-splitting bug in `scripts/reconcile.py` was fixed (section 4 explains the bug and the earlier counts, which were wrong in both directions). The plan is PLAN.md; the decision rules, committed before any model call, are PREREGISTRATION.md.
 
 ## 1. Summary
 
-- On 70 held-out sheets, both Gemini models fill eventDate, country and stateProvince correctly for 97 to 99% of records. No field reaches auto-fill, because the bar needs the image audit.
+- On 70 held-out sheets, both Gemini models fill eventDate, country and stateProvince correctly for 97 to 99% of records. No field reaches auto-fill: the image audit is missing, and even with it, the current code moves none of them there (eventDate and the fast model's stateProvince each have one wrong row, above the 1% bar, and country has no rows to audit; section 9).
 - scientificName, recordedBy, county, locality and habitat land in the "do not use" tier as scored. For three of them, much of the "error" is the catalog, not the model. 7 of the strong model's 8 "wrong" names resolve to the catalog's accepted taxon in the GBIF backbone (H4). The 8 strong-model "unsupported" values are all on the sheet. Locality "wrong" includes verbatim transcriptions that the catalog shortened.
 - The image reading turned up catalog remediation work: 5 test records lack a county that is printed on the label, and 3 records have a keying error or truncation (section 7).
 - The strong model (gemini-3.1-pro-preview) was not better than the fast one (gemini-3-flash-preview): overall match gap +0.6 points, 95% CI -0.9 to +2.1. The recommendation is the fast model by default.
 
 ## 2. Setup
 
-- Pool: VPI Virginia preserved plant specimens on GBIF with a StillImage, restricted to dated records: 11,213 of 52,554 (PLAN.md section 2). The other 41,341 have no collector, date or locality in the catalog. That backlog is the case this tool would be used for, and it is not what was measured (limitation 1).
+- Pool: VPI Virginia preserved plant specimens on GBIF with a StillImage, restricted to dated records: 11,213 of 52,554 (PLAN.md section 2). The other 41,341 have no date; a probe of 39 random undated records found none with a collector or locality (PLAN.md section 8 note). That backlog is the case this tool would be used for, and it is not what was measured (limitation 1).
 - Sample: 100 records drawn with seed 2026 under caps (8 per collector, 8 per family, 20 per decade), 274 draws used (`results/manifest_stats.csv`, amendment A3). Split 30 dev / 70 test. The test split covers the 1910s to the 2020s and 43 collector clusters (normalized collector strings, used for the bootstrap; `results/test_summary.csv` n_clusters; see limitation 4). Asteraceae is 8 of 100 against 56% of the pool, by design of the family cap.
 - Task: one sheet image plus a fixed prompt, nothing else; JSON with nine Darwin Core terms (scientificName, recordedBy, recordNumber, eventDate, country, stateProvince, county, locality, habitat); temperature 0. The leak audit (`tests/test_leak.py`, and `run_model.py` before each call) checks that no catalog value or identifier reaches the request.
 - Prompt: v1 was the baseline. v2 was written from the dev errors (`notes/dev_error_analysis.md`) and frozen by hash before any test call (A1). Dev overall match: v1 0.608, v2 0.751 (`results/dev_prompt_comparison.csv`). These are **dev numbers, used to write the prompt, not evidence**.
@@ -148,6 +148,8 @@ Catalog corrections proposed (the label image supports the AI value):
 | 3893450366 | recordNumber | (empty) | 137 | same as above |
 | 3893461253 | recordedBy | E. J. Seary Jr. | E. J. Seay, Jr. | https://media01.symbiota.org/media/seinet/sernec/VPI/VPI-V-0000/VPI-V-0000141_S1.jpg |
 
+One more possible keying error, not checked against the label: 3893493816, where the catalog's recordedBy is "Rwainski, Thomas J.; Ludwig, J. C.", the strong model read "Thomas J. Rawinski", and LC NAF has the heading "Rawinski, Thomas J." while the catalog spelling has no hit (`results/reconcile_lcnaf_test_gemini-3.1-pro-preview.csv`). A person should read the sheet before it is proposed.
+
 These are proposals for a collections manager to confirm, not edits. The "Hawell" typo also splits one collector into two clusters in the bootstrap (`results/manifest_stats.csv` lists both "a m hawell" and "a m; harvill; jr").
 
 ## 8. Dublin Core crosswalk
@@ -165,15 +167,15 @@ After review, the specimen record no longer carries dc:format image/jpeg or dc:r
 ## 9. Recommended workflow
 
 WORKFLOW.md section 7 has the field-by-field table. In short:
-- eventDate, country, stateProvince: the AI pre-fills, a person confirms. These are the auto-fill candidates once the audit is in.
+- eventDate, country, stateProvince: the AI pre-fills, a person confirms. Under the current code, the audit alone moves none of them to auto-fill. eventDate (both models) and stateProvince (fast) each have one wrong row, above the 1% bar, so they can move up only through the pre-registered tiebreaker, which is applied by hand from the audit file, not by `scripts/stats.py`. Country (both models) and stateProvince (strong) have no wrong or unsupported row to audit, so `stats.py` has no audited rate for them and labels the tier "assist (no audited rows)" once the audit file exists. Whether that case counts as 0 is open for the author to settle as an amendment before the audit (PREREGISTRATION.md section 8). So is whether an `illegible` verdict, which the code now counts as not hallucinated, should leave the denominator.
 - recordNumber: pre-fill, check every value and every null.
-- scientificName: reconcile to the GBIF backbone. Accept when the accepted key matches the expected taxon, and queue the rest for a person (6 of 69 here).
+- scientificName: reconcile to the GBIF backbone. Accept when the accepted key matches the expected taxon, and queue the rest for a person (6 of 69 here). One of the 6 is the right name with a capitalized epithet: 3893481310, AI "Lilium Michauxii Poir.", scores normalized against the catalog's "Lilium michauxii Poir.", but GBIF's matcher returns no match for the capitalized form (`results/reconcile_gbif_test_gemini-3.1-pro-preview.csv`), because the AI string is sent as written. The registered result stands; lowercasing the epithet before the lookup is a v3 change (section 11).
 - recordedBy, county, locality, habitat: draft only. For skeletal records with an empty catalog, though, the county and locality drafts are where the tool adds the most, as section 7 shows.
 - Model: fast by default; strong as a second pass on nulls and flagged values.
 
 ## 10. Limitations
 
-1. Selection: the sample is dated records, already transcribed, while the backlog is the 41,341 skeletal records. Their labels may be older or harder to read. Asteraceae is deliberately under-represented (A3).
+1. Selection: the sample is dated records, already transcribed, while the backlog is the 41,341 undated records, which in a 39-record probe had no collector or locality. Their labels may be older or harder to read. Asteraceae is deliberately under-represented (A3).
 2. Ground truth is the catalog, which carries later determinations, conventions, gaps and typos (sections 6 and 7). The automatic rates therefore overstate AI error. The audit is what corrects this, and it is not done.
 3. One test record, 5131791191, is a 40x bryophyte micrograph with no label (its image URL contains "Branch40x"). The plant filter let it through. Both models returned null on all nine fields, so it is scored omitted on every scorable field, which costs about 1.4 points of match on each field. It is reported, not removed.
 4. n = 70 records in 43 collector clusters. The CIs are wide; for example, scientificName match is 60.3 to 84.6. The registered cluster key splits "Surname, Given" strings at the comma, so "Wieboldt, Thomas F." and "T. F. Wieboldt" are two clusters, and so are the two Uttal forms; keyed with the reconciliation splitter there are 41 (`results/report_numbers.csv`), and fewer real people still, since the Harvill, Harville and Hawell spellings and the two Markley forms stay separate keys. Splitting one collector's sheets across clusters makes the clustered CIs slightly too narrow. The clusters stay as registered.
@@ -186,6 +188,7 @@ WORKFLOW.md section 7 has the field-by-field table. In short:
 
 These changes would alter the prompt or the scorer after seeing test results, so they are not applied here. They are for a v3 run on fresh dev data, with a new freeze.
 - Scorer: Unicode NFKD and strip combining marks before every comparison (A4). Reorder "Surname, Given" before name normalization. Treat `:` and `-` in recordNumber as equivalent. Add the Virginia independent-city convention ("City of X" = "X City" = "X") to county.
+- Reconciliation: lowercase the species epithet before the GBIF lookup (section 9).
 - Locality scoring: add a token-recall measure (share of catalog tokens found in the AI text), so a verbatim transcription that contains the catalog string scores as covering it.
 - Prompt: split habitat out of locality when the label text marks it as habitat; the v2 rule cost 89% omission. Also, never put a pencil mark outside the label fields into recordNumber.
 - Audit verdicts: add a fifth verdict for "the label supports the AI and the catalog is empty or mistyped", because the four registered verdicts do not fit it (A8).
@@ -205,6 +208,6 @@ What this study does differently: it is zero-shot from the image alone with no O
 - Decision rules and amendments: `PREREGISTRATION.md`. Plan: `PLAN.md` (section 8 maps planned paths to real ones). Rerun steps: `WORKFLOW.md`.
 - Scores: `results/test_<model>_scores.csv`. Summary with CIs and tiers: `results/test_summary.csv`. Comparison: `results/model_comparison.csv`. Derived numbers: `results/report_numbers.csv`. Tables: `notes/report_tables.md`.
 - Reconciliation: `results/reconcile_{gbif,tgn,lcnaf}_test_gemini-3.1-pro-preview.csv`. Dublin Core: `results/dublin_core*.csv`.
-- Audit: `results/audit_sample.csv` (60 rows to adjudicate), `results/audit_proposals.csv` (a reviewer's proposed verdicts for 40 rows, not the audit), and `results/audit_results.csv` (the author's, not yet written).
+- Audit: `results/audit_sample.csv` (60 disagreement rows to adjudicate, drawn per model, so they hold 38 distinct values on 26 sheets), `results/audit_proposals.csv` (a reviewer's proposed verdicts for 40 rows, not the audit), and `results/audit_results.csv` (the author's, not yet written).
 - Viewer: `viewer.html` (built by `scripts/build_viewer.py`); screenshots in `screenshots/`.
 - Tests: `python -m unittest discover tests` (scoring rules, leak audit, manifest checks, LC NAF name splitting and match rule).

@@ -189,3 +189,7 @@ House rules: snake_case, stdlib first (Pillow only for the downscale), one test 
 | `results/audit_results.csv` | not yet written; the author's adjudication. A reviewer's proposed verdicts for 40 of the 60 rows are in `results/audit_proposals.csv` (PREREGISTRATION.md A8) |
 | `dc:relation`, `dc:format` in 3.9 | replaced by `dcterms:hasFormat` (image URL) so the specimen record describes one resource (PREREGISTRATION.md A7) |
 | (not planned) | `scripts/common.py`, `compare_prompts.py`, `report_numbers.py`, `report_tables.py`, `viewer_template.html`; `notes/report_tables.md` |
+
+Two corrections to the text above, appended 2026-11-30 and not edited into it:
+- Section 2 calls the 41,341 undated records "taxon, county and image". Most lack a county too: in a probe on 2026-11-30, 12 of 39 random undated records carried a county, and none a collector or locality.
+- Section 3.10 cites a screenshot-harness note and a design-system file by path. Both are in the author's private workspace, not in this repo.

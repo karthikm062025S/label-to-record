@@ -208,7 +208,7 @@ td.fname { font-family: var(--font-mono); font-size: 13px; color: var(--text-dim
     var cellsTotal = 0; CATS.forEach(function (c) { cellsTotal += counts[c[0]]; });
     $('counts').innerHTML = '<span><b>' + shown + '</b> of ' + D.records.length + ' specimens shown</span>' + CATS.map(function (c) {
       return '<span><i class="swatch" style="background:' + SW[c[0]] + (c[0] === 'unsupported' ? ';border-color:var(--danger)' : '') + '"></i>' + c[1] + ' <b>' + counts[c[0]] + '</b></span>';
-    }).join('') + '<span>of ' + cellsTotal + ' AI values</span>';
+    }).join('') + '<span>of ' + cellsTotal + ' field cells (sheet, field, model)</span>';
     $('clear').disabled = fm === 'all' && ff === 'all' && fc === 'all';
   }
   ['f-model', 'f-field', 'f-cat'].forEach(function (id) { $(id).addEventListener('change', render); });

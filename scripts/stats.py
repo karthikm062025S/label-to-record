@@ -87,9 +87,17 @@ def by_record(rows):
     return ids, clusters, cats
 
 
-def audited_halluc(model, field, path=RESULTS / "audit_results.csv"):
-    """Share of audited wrong/unsupported rows judged ai_wrong, or None when the audit is missing.
-    Columns expected: gbifID, model, field, category, verdict."""
+AUDIT = RESULTS / "audit_results.csv"
+
+
+def audited_halluc(model, field, path=AUDIT):
+    """Share of audited wrong/unsupported rows judged ai_wrong. None when the audit file is missing, and also
+    when it exists but holds no wrong or unsupported row for this field and model (country has none): what
+    that case counts as is open for the author to settle (PREREGISTRATION.md section 8), so tier() still reads
+    None as "no audited rate" and auto_fill stays out of reach. Every non-empty verdict is in the denominator,
+    so 'illegible' and any verdict other than 'ai_wrong' count as not hallucinated; whether 'illegible' should
+    leave the denominator instead is also open. The section 2 tiebreaker is not applied here; it is applied
+    by hand from the audit file. Columns expected: gbifID, model, field, category, verdict."""
     if not Path(path).exists():
         return None
     rows = [r for r in read_csv(path) if r["model"] == model and r["field"] == field
@@ -133,8 +141,10 @@ def main():
                     rate_stat(cats[f], "match"), draws["record"])
                 h = audited_halluc(model, f)
                 out["audited_halluc"] = h
-                out["audit"] = "present" if h is not None else "missing"
-                out["tier"] = tier(r["match"], r["wrong"], r["omitted"], h)
+                no_rows = h is None and AUDIT.exists()
+                out["audit"] = "present" if h is not None else "no rows to judge" if no_rows else "missing"
+                t = tier(r["match"], r["wrong"], r["omitted"], h)
+                out["tier"] = t.replace("audit missing", "no audited rows") if no_rows else t
             summary.append(out)
             print(model, f, {k: (round(v, 3) if isinstance(v, float) else v) for k, v in out.items()
                              if k in ("match", "match_ci_low", "match_ci_high", "tier")})

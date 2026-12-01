@@ -6,7 +6,7 @@ For a staff member or student who wants to run the same audit on a new set of VP
 
 1. Set the Gemini key in the environment, never in a file: PowerShell `$env:GEMINI_API_KEY = "<key>"`, bash `export GEMINI_API_KEY=<key>`. The scripts send it as a header and never write it to disk.
 2. Download the images: `python scripts/fetch_images.py`. Images are gitignored, so a fresh checkout has none, and the tests below read them. Rerunning this study: this downloads the 100 sheets in the committed `data/manifest.csv`. New batch: do step 1.1 first, then this.
-3. Check the code: `python -m unittest discover tests`. This runs the scoring rules, the leak audit on every manifest row and prompt, and the manifest checks. All tests must pass before any model call.
+3. Check the code: `python -m unittest discover tests`. This runs the scoring rules, the leak audit on every manifest row and prompt, the manifest checks, and the LC NAF name splitting and match rule. All tests must pass before any model call.
 
 ## 1. Sample (skip 1.1 only when rerunning this study, because `data/manifest.csv` is the frozen sample; 1.2 always runs, as step 0.2)
 
@@ -20,7 +20,7 @@ For a staff member or student who wants to run the same audit on a new set of VP
 2. Score it: `python scripts/score.py --split dev --model gemini-3-flash-preview --prompt prompts/v2.txt --out results/dev_v2_scores.csv`.
 3. Read every non-match in that file, grouped by field. Write any new rules into a new prompt file (`prompts/v3.txt`), with synthetic examples only. `python -m unittest tests.test_leak` fails if an example matches a record's own value.
 4. Compare: `python scripts/compare_prompts.py results/dev_v2_scores.csv results/dev_v3_scores.csv --out results/dev_prompt_comparison_v3.csv`.
-5. Freeze before test: commit the prompt, get its hash with `python -c "import sys; sys.path.insert(0, 'scripts'); from run_model import prompt_sha; print(prompt_sha('prompts/v3.txt'))"`, then append one line to section 7 of PREREGISTRATION.md that starts exactly `- A<next number> (prompt freeze` and contains `sha256 = <the 64-character hash>`, for example `- A9 (prompt freeze, 2026-12-01): prompts/v3.txt sha256 = 0123...`. Commit it. No code edit is needed: `run_model.py --split test` uses the hash in the last such line and refuses any prompt whose hash differs. The hash is taken from the text read with universal newlines, so a CRLF checkout gives the same hash.
+5. Freeze before test: commit the prompt, get its hash with `python -c "import sys; sys.path.insert(0, 'scripts'); from run_model import prompt_sha; print(prompt_sha('prompts/v3.txt'))"`, then append one line to section 7 of PREREGISTRATION.md that starts exactly `- A<next number> (prompt freeze` and contains `sha256 = <the 64-character hash>`, for example `- A11 (prompt freeze, 2026-12-01): prompts/v3.txt sha256 = 0123...`. Commit it. No code edit is needed: `run_model.py --split test` uses the hash in the last such line and refuses any prompt whose hash differs. The hash is taken from the text read with universal newlines, so a CRLF checkout gives the same hash.
 
 ## 3. Run (test split, once)
 
@@ -61,11 +61,11 @@ python scripts/report_tables.py > notes/report_tables.md
 - `reconcile_lcnaf_*.csv`: each collector against the LC Name Authority File suggest2 service. A hit with the same initials and surname is only plausible, not confirmed; `forename_conflict = 1` marks a hit whose spelled-out first name disagrees with the heading, and `date_conflict = 1` a hit whose LC life or "active" dates rule out the record's collection year (empty when the heading has no dates).
 - `dublin_core*.csv`: simple Dublin Core, one row per record, from the AI output and from the catalog, for diffing.
 
-## 6. Human audit (the step that makes auto-fill possible)
+## 6. Human audit (the step auto-fill needs)
 
 1. `python scripts/audit_sample.py results/test_gemini-3-flash-preview_scores.csv results/test_gemini-3.1-pro-preview_scores.csv --out results/audit_sample.csv` draws up to 60 wrong or unsupported rows, stratified by field (seed 2026).
 2. Copy it to `results/audit_results.csv`. For each row, open `image_url` and fill `verdict` with one of: `ai_wrong`, `record_has_non_label_info`, `both_defensible`, `illegible`. Add a note when it helps.
-3. Rerun `scripts/stats.py` (step 4). The tier column now uses the audited hallucination rate, and a field can reach auto_fill.
+3. Rerun `scripts/stats.py` (step 4). The tier column now uses the audited hallucination rate: the share of a field's audited rows marked `ai_wrong`, with every other verdict, `illegible` included, counted as not hallucinated. Under the current code this alone moves no field of this study to auto_fill. A field with one wrong row (eventDate, both models; stateProvince, fast) stays above the 1% wrong bar and can move up only through the pre-registered tiebreaker, which you apply by hand from the audit file. A field with no wrong or unsupported row to audit (country, both models; stateProvince, strong) has no audited rate and reads "assist (no audited rows)". Settle both open choices, the no-rows case and `illegible`, as a dated amendment before you read your audit totals (PREREGISTRATION.md section 8).
 4. Only after step 2 is done, compare your verdicts with a second reader's, if there is one (for this study, `results/audit_proposals.csv` holds a reviewer's proposed verdicts for 40 of the 60 rows). Report the agreement rate. Reading the other file first would make your audit non-independent.
 
 ## 7. How to use the output in cataloging (current recommendation)
@@ -74,9 +74,9 @@ Based on the 2026-11-06 test run (see `PREREGISTRATION.md` section 8 for the num
 
 | Field | What to do with the AI value |
 | --- | --- |
-| eventDate, stateProvince, country | Pre-fill; a person confirms. Candidates for auto-fill once the audit is in. |
+| eventDate, stateProvince, country | Pre-fill; a person confirms. The audit alone does not unlock auto-fill for any of them under the current code (section 6, step 3). |
 | recordNumber | Pre-fill; a person checks every value, and especially nulls (the strong model omitted 15%). |
-| scientificName | Reconcile to the GBIF backbone. Accept when the accepted key matches the expected taxon; send the rest (6 of 69 here) to a person. |
+| scientificName | Reconcile to the GBIF backbone. Accept when the accepted key matches the expected taxon; send the rest (6 of 69 here, one of them only a capitalized epithet) to a person. |
 | recordedBy | Draft only; a person corrects. Match to a local collector authority, not LCNAF alone (plausible hit for 39.6% of catalog collector strings when any one person counts, 32.0% of distinct collector names; corrected 2026-11-30, REPORT.md section 4). Check every hit's first name and dates against the heading: of the 16 hits, 4 disagree on first name and 3 on dates, and only 9 headings carry dates. |
 | county | Draft only; a person corrects. Resolve to TGN plus a local list of Virginia independent cities. |
 | locality, habitat | Draft only. The prompt's habitat rule needs a fix with fresh dev data before these are worth pre-filling. |

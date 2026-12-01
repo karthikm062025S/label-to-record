@@ -31,7 +31,7 @@ Share of the 70 test records where the model's value matches the catalog (`resul
 
 ## Honest status
 
-- The pre-registered human check of 60 model-versus-catalog disagreements against the label images is **not done**. Its deadline, 2026-11-11, passed, so the pre-registered stall rule is in force. Every "hallucination" number is therefore an unaudited upper bound, and no field reaches the auto-fill tier.
+- The pre-registered human check of 60 model-versus-catalog disagreement rows (drawn per model, so 38 distinct values on 26 sheets) against the label images is **not done**. Its deadline, 2026-11-11, passed, so the pre-registered stall rule is in force. Every "hallucination" number is therefore an unaudited upper bound, and no field reaches the auto-fill tier.
 - n = 70 records, all dated records that were already transcribed. The real backlog is skeletal records with harder labels, so results may not carry over.
 - Two models, one frozen prompt, one run.
 

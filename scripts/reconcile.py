@@ -67,7 +67,9 @@ def collector_persons(s):
     'et al.' and the suffixes Jr., Sr., II, III, IV are dropped, so no suffix or one-word fragment from this sample
     is counted as a person. Not handled: a surname of more than one word written first ('Van Dyke, John' ->
     'john', 'van dyke'); no string in this sample has that shape.
-    In a mixed-case string, 2 or 3 capitals before another word are initials without dots ('DW Ogle')."""
+    In a mixed-case string, 2 or 3 capitals before another word are initials without dots ('DW Ogle').
+    Not handled: initials that spell a suffix ('JR Smith' -> ['smith'], the initials read as Jr.); no string in
+    this sample has that shape."""
     s = collapse(s)
     if not s.isupper():
         s = re.sub(r"\b[A-Z]{2,3}\b(?= \w)",
@@ -103,7 +105,9 @@ def lc_heading_person(label):
 def forename_conflict(person, label):
     """Post hoc. 1 when a forename spelled out on both sides disagrees, position by position, with the heading's
     fullest form (the parenthesis if present): 'lena artz' vs 'Artz, Lillian' -> 1. A name that starts the
-    other ('fred' / 'Frederick') and a bare initial on either side are compatible -> 0."""
+    other ('fred' / 'Frederick') and a bare initial on either side are compatible -> 0.
+    Not handled: a parenthesis that is a qualifier, not a fuller name ('Smith, John (Botanist)' -> 1); no
+    heading in this sample has that shape."""
     m = re.search(r"\(([^)]*)\)", label)
     given = m.group(1) if m else label.split(",")[1] if "," in label else ""
     a = person.replace(".", " ").split()[:-1]
@@ -117,7 +121,9 @@ MIN_AGE, MAX_AGE, ACTIVE_SLACK = 10, 100, 60
 def heading_years(label):
     """LC heading dates -> (born, died, active_from, active_to), None where absent.
     'Mason, George C. (George Champlin), 1820-1894' -> (1820, 1894, None, None);
-    'Harrison, J. (John), active 1822-1832' -> (None, None, 1822, 1832); 'Davenport, A. B., 1817-' -> born 1817."""
+    'Harrison, J. (John), active 1822-1832' -> (None, None, 1822, 1832); 'Davenport, A. B., 1817-' -> born 1817.
+    Not handled: a date with month and day ('Smith, John, 1938 June 4-' reads as undated); no heading in this
+    sample has that shape."""
     s = re.sub(r"\([^)]*\)", "", label)
     m = re.search(r"\b(?:active|fl\.)\s*(\d{4})\??(?:-(\d{4}))?", s)
     if m:
